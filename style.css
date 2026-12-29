@@ -117,3 +117,5 @@ button.button { font: inherit; font-weight: 600; cursor: pointer; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
 }
+
+.error { color: #d92d20; font-weight: 600; }

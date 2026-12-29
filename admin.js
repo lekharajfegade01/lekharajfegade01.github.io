@@ -86,7 +86,7 @@
         <h3>Import from GitHub</h3>
         <p className="hint">Lists your public repositories. An imported project starts hidden, so you can tidy it first.</p>
         <button type="button" className="button small" onClick=${fetchRepos}>Fetch my repositories</button>
-        ${error && html`<p role="alert">${error}</p>`}
+        ${error && html`<p class="error" role="alert">${error}</p>`}
         ${repos && html`<ul className="repos">${repos.map((r) => html`
           <li key=${r.id}><span>${r.name}</span>
             ${added(r) ? html`<em>already added</em>` : html`<button type="button" className="filter" onClick=${() => add(toProject(r))}>Add</button>`}
@@ -184,7 +184,7 @@
             setOwned(snap.exists() ? window.Portfolio.complete(JSON.parse(snap.data().json)) : data);
           } catch (e) {
             if (e.code !== 'permission-denied') return setError(e.message);
-            setError(u.email + " can't edit this portfolio, so it was signed out.");
+            setError("You don't have access. (Signed in as " + u.email + ")");
             f.auth.signOut(f.session);
           }
         });
@@ -205,14 +205,14 @@
       var google = new firebase.auth.GoogleAuthProvider();
       google.setCustomParameters({ prompt: 'select_account' }); // always ask which account
       firebase.auth.signInWithPopup(firebase.session, google).catch((e) => setError(
-        e.code === 'auth/admin-restricted-operation' ? 'Only the owner can sign in here.' : e.message));
+        e.code === 'auth/admin-restricted-operation' ? "You don't have access." : e.message));
     }
 
     return html`
       <main className="wrap admin">
         <p><a href="./">← Back to my portfolio</a></p>
         <h2>Edit portfolio</h2>
-        ${error && html`<p role="alert">${error}</p>`}
+        ${error && html`<p class="error" role="alert">${error}</p>`}
         ${!configured && !local && html`
           <p><button type="button" className="button" disabled>Sign in with Google</button></p>
           <p>Sign-in is not set up yet, so the editor is closed.</p>`}
