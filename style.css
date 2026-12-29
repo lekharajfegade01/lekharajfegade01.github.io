@@ -11,7 +11,9 @@ a { color: var(--accent); }
 .hero { overflow: hidden; padding: 80px 0 64px; border-bottom: 1px solid var(--line);
   background: radial-gradient(60% 80% at 10% 0%, rgba(124,108,240,.28), transparent 70%), radial-gradient(50% 70% at 95% 20%, rgba(32,190,180,.22), transparent 70%); }
 .hero-grid { display: grid; grid-template-columns: 1.1fr 1fr; gap: 48px; align-items: center; }
-.eyebrow { margin: 0 0 8px; color: var(--accent); font-weight: 700; letter-spacing: .14em; text-transform: uppercase; font-size: .8rem; }
+.who { display: flex; align-items: center; gap: 16px; margin-bottom: 18px; }
+.avatar { width: 72px; height: 72px; border-radius: 50%; object-fit: cover; border: 3px solid var(--card); box-shadow: 0 0 0 3px var(--accent); }
+.eyebrow { margin: 0; color: var(--accent); font-weight: 700; letter-spacing: .14em; text-transform: uppercase; font-size: .8rem; }
 h1 { font-size: clamp(2.4rem, 5.5vw, 4rem); line-height: 1.08; letter-spacing: -.02em; margin: 0 0 16px; }
 .gradient { background: linear-gradient(90deg, #7c6cf0, #d65db1, #f08a4b); -webkit-background-clip: text; background-clip: text; color: transparent; }
 .intro { color: var(--muted); font-size: 1.2rem; max-width: 28em; margin: 0 0 28px; }

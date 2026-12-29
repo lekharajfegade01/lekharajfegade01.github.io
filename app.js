@@ -71,7 +71,10 @@
       <header className="hero">
         <div className="wrap hero-grid">
           <div className="intro-block">
-            <p className="eyebrow">Portfolio</p>
+            <div className="who">
+              <img className="avatar" src="https://avatars.githubusercontent.com/u/253341500?v=4&s=200" alt="Lekharaj Fegade" width="72" height="72" />
+              <p className="eyebrow">Portfolio</p>
+            </div>
             <h1>Hi, I'm <span className="gradient">Lekharaj Fegade</span></h1>
             <p className="intro">I build web apps that run in the browser, on a computer or a phone.</p>
             <p className="actions">
