@@ -38,6 +38,69 @@
     return html`<label className="check"><input type="checkbox" checked=${checked} onChange=${(e) => onChange(e.target.checked)} /> ${label}</label>`;
   }
 
+  // Cuts the middle square out of a picture and shrinks it, so it can be saved with the profile.
+  function shrink(file) {
+    return new Promise((resolve, reject) => {
+      var img = new Image();
+      var url = URL.createObjectURL(file);
+      img.onload = () => {
+        var side = Math.min(img.naturalWidth, img.naturalHeight);
+        var canvas = document.createElement('canvas');
+        canvas.width = canvas.height = 256;
+        var pen = canvas.getContext('2d');
+        pen.fillStyle = '#fff'; // see-through parts turn white, not black
+        pen.fillRect(0, 0, 256, 256);
+        pen.drawImage(img, (img.naturalWidth - side) / 2, (img.naturalHeight - side) / 2, side, side, 0, 0, 256, 256);
+        URL.revokeObjectURL(url);
+        resolve(canvas.toDataURL('image/jpeg', 0.85));
+      };
+      img.onerror = () => { URL.revokeObjectURL(url); reject(new Error()); };
+      img.src = url;
+    });
+  }
+
+  function Photo({ value, onChange }) {
+    var input = React.useRef(null);
+    var [note, setNote] = useState('');
+    var [error, setError] = useState('');
+    async function fromGithub() {
+      setNote(''); setError('');
+      try {
+        var response = await fetch('https://api.github.com/users/' + window.Portfolio.githubUser, { cache: 'no-store' });
+        if (!response.ok) throw new Error();
+        onChange((await response.json()).avatar_url + '&s=200');
+        setNote('Using your GitHub photo. Press Save to keep it.');
+      } catch (e) {
+        setError('GitHub did not answer. Try again in a few minutes.');
+      }
+    }
+    async function upload(event) {
+      var file = event.target.files[0];
+      event.target.value = ''; // so the same file can be picked again
+      if (!file) return;
+      setNote(''); setError('');
+      try {
+        onChange(await shrink(file));
+        setNote('New photo added. Press Save to keep it.');
+      } catch (e) {
+        setError('That file could not be read. Try a JPG or PNG picture.');
+      }
+    }
+    return html`
+      <div className="photo">
+        ${value && html`<img key=${value} src=${value} alt="Your photo" width="88" height="88" />`}
+        <div>
+          <p className="row">
+            <button type="button" className="filter" onClick=${fromGithub}>Use GitHub photo</button>
+            <button type="button" className="filter" onClick=${() => input.current.click()}>Upload new photo</button>
+          </p>
+          <input ref=${input} type="file" accept="image/*" hidden onChange=${upload} />
+          ${note && html`<p className="hint" role="status">${note}</p>`}
+          ${error && html`<p className="error" role="alert">${error}</p>`}
+        </div>
+      </div>`;
+  }
+
   function ProjectForm({ project: p, change, move, remove, open }) {
     var set = (key) => (value) => change(Object.assign({}, p, { [key]: value }));
     return html`
@@ -159,7 +222,7 @@
             <h3>My profile</h3>
             <${Field} label="Name" value=${profile.name} onChange=${setProfile('name')} />
             <${Field} label="Introduction" value=${profile.intro} onChange=${setProfile('intro')} area />
-            <${Field} label="Photo address" value=${profile.photo} onChange=${setProfile('photo')} />
+            <${Photo} value=${profile.photo} onChange=${setProfile('photo')} />
             <${Field} label="GitHub link" value=${profile.github} onChange=${setProfile('github')} />
             <${Field} label="LinkedIn link" value=${profile.linkedin} onChange=${setProfile('linkedin')} />
           </section>

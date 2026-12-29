@@ -6,9 +6,9 @@
   var useEffect = React.useEffect;
   var useRef = React.useRef;
   var calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  // Only web addresses and files of this site are used as links or pictures.
+  // Only web addresses, files of this site and an uploaded photo are used as links or pictures.
   function safe(url) {
-    return url && (/^https?:\/\//i.test(url) || /^[\w./-]+$/.test(url)) ? url : '';
+    return url && (/^https?:\/\//i.test(url) || /^data:image\/jpeg;base64,/.test(url) || /^[\w./-]+$/.test(url)) ? url : '';
   }
 
   function unique(lists) {
