@@ -101,54 +101,98 @@
       </div>`;
   }
 
-  function ProjectForm({ project: p, change, move, remove, open }) {
-    var set = (key) => (value) => change(Object.assign({}, p, { [key]: value }));
+  async function myRepos() {
+    var user = window.Portfolio.githubUser;
+    var response = await fetch('https://api.github.com/users/' + user + '/repos?per_page=100&sort=updated');
+    if (!response.ok) throw new Error();
+    return (await response.json()).filter((r) => !r.fork && r.name !== user + '.github.io');
+  }
+
+  function toProject(r) {
+    var user = window.Portfolio.githubUser;
+    return {
+      name: r.name, description: r.description || '', categories: [], tags: r.language ? [r.language] : [],
+      live: r.homepage || (r.has_pages ? 'https://' + user + '.github.io/' + r.name + '/' : ''),
+      code: r.html_url, image: '', color: '', hidden: true,
+    };
+  }
+
+  // Fetches the repositories and hands back the one chosen.
+  function RepoPicker({ value, pick }) {
+    var [repos, setRepos] = useState(null);
+    var [error, setError] = useState('');
+    async function load() {
+      setError('');
+      try {
+        setRepos(await myRepos());
+      } catch (e) {
+        setError('GitHub did not answer. Try again in a few minutes.');
+      }
+    }
     return html`
-      <details className="panel" open=${open}>
-        <summary><i className="dot" style=${{ background: p.color || '#7c6cf0' }}></i>${p.name || 'New project'} ${p.hidden && html`<em>hidden</em>`}</summary>
+      <div className="picker">
+        ${repos
+          ? html`<label className="field"><span>Pick a repository</span>
+              <select value=${repos.some((r) => r.html_url === value) ? value : ''}
+                onChange=${(e) => { var repo = repos.find((r) => r.html_url === e.target.value); if (repo) pick(repo); }}>
+                <option value="">Choose…</option>
+                ${repos.map((r) => html`<option key=${r.id} value=${r.html_url}>${r.name}</option>`)}
+              </select></label>`
+          : html`<button type="button" className="filter" onClick=${load}>Fetch my repositories</button>`}
+        ${error && html`<p className="error" role="alert">${error}</p>`}
+      </div>`;
+  }
+
+  // One project on its own. Nothing changes in the list until Save is pressed.
+  function ProjectForm({ project: p, isNew, busy, change, save, cancel, remove }) {
+    var set = (key) => (value) => change(Object.assign({}, p, { [key]: value }));
+    var [picks, setPicks] = useState(0);
+    function pick(repo) {
+      var found = toProject(repo);
+      var next = Object.assign({}, p, { code: found.code });
+      ['name', 'description', 'live'].forEach((key) => { if (!next[key]) next[key] = found[key]; });
+      if (!(next.tags || []).length) next.tags = found.tags;
+      change(next);
+      setPicks(picks + 1);
+    }
+    return html`
+      <form className="panel" onSubmit=${(e) => { e.preventDefault(); save(); }}>
+        <h3>${isNew ? 'New project' : p.name || 'Project'}</h3>
         <${Check} label="Show this project to visitors" checked=${!p.hidden} onChange=${(v) => set('hidden')(!v)} />
         <${Field} label="Name" value=${p.name} onChange=${set('name')} />
         <${Field} label="Description" value=${p.description} onChange=${set('description')} area />
         <${ListField} label="Categories (comma between each)" value=${p.categories} onChange=${set('categories')} />
-        <${ListField} label="Technologies (comma between each)" value=${p.tags} onChange=${set('tags')} />
+        <${ListField} key=${'tags' + picks} label="Technologies (comma between each)" value=${p.tags} onChange=${set('tags')} />
         <${Field} label="Live app link" value=${p.live} onChange=${set('live')} />
         <${Field} label="Code link (empty = no button)" value=${p.code} onChange=${set('code')} />
+        <${RepoPicker} value=${p.code} pick=${pick} />
         <${Field} label="Picture (images/name.jpg or a https:// address)" value=${p.image} onChange=${set('image')} />
         <${Field} label="Card colour, such as #2f9b6b" value=${p.color} onChange=${set('color')} />
         <p className="row">
-          <button type="button" className="filter" onClick=${() => move(-1)}>Move up</button>
-          <button type="button" className="filter" onClick=${() => move(1)}>Move down</button>
-          <button type="button" className="filter danger" onClick=${() => { if (confirm('Delete ' + (p.name || 'this project') + '?')) remove(); }}>Delete</button>
+          <button type="submit" className="button small" disabled=${busy}>Save project</button>
+          <button type="button" className="filter" onClick=${cancel}>Cancel</button>
+          ${!isNew && html`<button type="button" className="filter danger" disabled=${busy} onClick=${() => { if (confirm('Delete ' + (p.name || 'this project') + '?')) remove(); }}>Delete</button>`}
         </p>
-      </details>`;
+      </form>`;
   }
 
   function Import({ projects, add }) {
     var [repos, setRepos] = useState(null);
     var [error, setError] = useState('');
-    async function fetchRepos() {
+    async function load() {
       setError('');
       try {
-        var response = await fetch('https://api.github.com/users/' + window.Portfolio.githubUser + '/repos?per_page=100&sort=updated');
-        if (!response.ok) throw new Error();
-        setRepos((await response.json()).filter((r) => !r.fork && r.name !== window.Portfolio.githubUser + '.github.io'));
+        setRepos(await myRepos());
       } catch (e) {
         setError('GitHub did not answer. Try again in a few minutes.');
       }
     }
     var added = (r) => projects.some((p) => p.code === r.html_url);
-    function toProject(r) {
-      return {
-        name: r.name, description: r.description || '', categories: [], tags: r.language ? [r.language] : [],
-        live: r.homepage || (r.has_pages ? 'https://' + window.Portfolio.githubUser + '.github.io/' + r.name + '/' : ''),
-        code: r.html_url, image: '', color: '', hidden: true,
-      };
-    }
     return html`
       <section className="panel">
         <h3>Import from GitHub</h3>
         <p className="hint">Lists your public repositories. An imported project starts hidden, so you can tidy it first.</p>
-        <button type="button" className="button small" onClick=${fetchRepos}>Fetch my repositories</button>
+        <button type="button" className="button small" onClick=${load}>Fetch my repositories</button>
         ${error && html`<p class="error" role="alert">${error}</p>`}
         ${repos && html`<ul className="repos">${repos.map((r) => html`
           <li key=${r.id}><span>${r.name}</span>
@@ -163,16 +207,22 @@
     var [tab, setTab] = useState('profile');
     var [draft, setDraft] = useState(() => withIds(start));
     var [message, setMessage] = useState('');
-    var [newest, setNewest] = useState(null);
+    var [form, setForm] = useState(null); // the project being edited, or null for the list
+    var [busy, setBusy] = useState(false);
     var profile = draft.profile;
     var projects = draft.projects;
     var setProfile = (key) => (value) => { setMessage(''); setDraft((d) => ({ profile: Object.assign({}, d.profile, { [key]: value }), projects: d.projects })); };
     var setProjects = (change) => { setMessage(''); setDraft((d) => ({ profile: d.profile, projects: change(d.projects) })); };
 
+    var newId = () => 'p' + Date.now() + '-' + nextId++;
     function add(project) {
-      var id = 'p' + Date.now() + '-' + nextId++;
-      setNewest(id);
+      var id = newId();
       setProjects((ps) => [...ps, Object.assign({ id: id }, project)]);
+    }
+    function open(project) {
+      setMessage('');
+      setForm(project || { id: newId(), name: '', description: '', categories: [], tags: [], live: '', code: '', image: '', color: '' });
+      window.scrollTo(0, 0);
     }
     function move(index, step) {
       setProjects((ps) => {
@@ -183,30 +233,57 @@
         return copy;
       });
     }
+    var badNames = (ps) => {
+      var names = ps.map((p) => (p.name || '').trim());
+      return names.some((n) => !n) || new Set(names).size !== names.length;
+    };
+    // Saves everything; true when it worked.
+    async function keep(next) {
+      if (!save) return true; // practice mode
+      setBusy(true);
+      setMessage('Saving…');
+      try {
+        await save(next);
+        setMessage('Saved. Visitors see it now.');
+        return true;
+      } catch (e) {
+        setMessage('Not saved: ' + e.message);
+        return false;
+      } finally {
+        setBusy(false);
+      }
+    }
     async function onSave() {
-      var names = projects.map((p) => (p.name || '').trim());
-      if (names.some((n) => !n) || new Set(names).size !== names.length) {
+      if (badNames(projects)) {
         setTab('projects');
         return setMessage('Every project needs its own name.');
       }
-      setMessage('Saving…');
-      try {
-        await save(draft);
-        setMessage('Saved. Visitors see it now.');
-      } catch (e) {
-        setMessage('Not saved: ' + e.message);
-      }
+      await keep(draft);
     }
+    // Saves the list with the open project changed, added or removed, then goes back to the list.
+    async function finish(ps) {
+      var next = { profile: profile, projects: ps };
+      if (!(await keep(next))) return;
+      setDraft(next);
+      setForm(null);
+      window.scrollTo(0, 0);
+    }
+    var isNew = form && !projects.some((p) => p.id === form.id);
+    function saveForm() {
+      var ps = isNew ? [...projects, form] : projects.map((p) => (p.id === form.id ? form : p));
+      if (badNames(ps)) return setMessage('Every project needs its own name.');
+      finish(ps);
+    }
+    var inForm = tab === 'projects' && form;
 
     // Tabs are hidden rather than removed, so what was typed or fetched stays.
     return html`
       <div>
         <div className="toolbar">
           <div className="savebar">
-            ${save
-              ? html`<button type="button" className="button small" onClick=${onSave}>Save</button>`
-              : html`<strong>Practice mode: nothing is saved until Firebase is connected (see SETUP.md).</strong>`}
-            <button type="button" className="filter" onClick=${() => preview(draft)}>Preview</button>
+            ${!save && html`<strong>Practice mode: nothing is saved until Firebase is connected (see SETUP.md).</strong>`}
+            ${save && !inForm && html`<button type="button" className="button small" disabled=${busy} onClick=${onSave}>Save</button>`}
+            ${!inForm && html`<button type="button" className="filter" onClick=${() => preview(draft)}>Preview</button>`}
             <span key=${message} className="message" role="status">${message}</span>
           </div>
           <nav className="tabs" aria-label="Editor sections" style=${{ '--at': TABS.findIndex((t) => t[0] === tab) }}>
@@ -237,16 +314,32 @@
           <section className="panel">
             <h3>Projects</h3>
             ${projects.map((p) => html`<${Check} key=${p.id} label=${p.name || 'New project'} checked=${!p.hidden}
-              onChange=${(v) => setProjects((ps) => ps.map((x) => (x.id === p.id ? Object.assign({}, x, { hidden: !v }) : x)))} />`)}
+              onChange=${(v) => {
+                setProjects((ps) => ps.map((x) => (x.id === p.id ? Object.assign({}, x, { hidden: !v }) : x)));
+                setForm((f) => f && (f.id === p.id ? Object.assign({}, f, { hidden: !v }) : f));
+              }} />`)}
           </section>
         </div>
 
         <div className="tab" hidden=${tab !== 'projects'}>
-          ${projects.map((p, i) => html`<${ProjectForm} key=${p.id} project=${p} open=${p.id === newest}
-            change=${(next) => setProjects((ps) => ps.map((x) => (x.id === p.id ? next : x)))}
-            move=${(step) => move(i, step)}
-            remove=${() => setProjects((ps) => ps.filter((x) => x.id !== p.id))} />`)}
-          <p><button type="button" className="button small" onClick=${() => add({ name: '', description: '', categories: [], tags: [], live: '', code: '', image: '', color: '' })}>+ New project</button></p>
+          ${form
+            ? html`<${ProjectForm} key=${form.id} project=${form} isNew=${isNew} busy=${busy}
+                change=${(next) => { setMessage(''); setForm(next); }}
+                save=${saveForm}
+                cancel=${() => { setMessage(''); setForm(null); }}
+                remove=${() => finish(projects.filter((p) => p.id !== form.id))} />`
+            : html`
+              <p key="new"><button type="button" className="button small" onClick=${() => open()}>+ New project</button></p>
+              <ul key="list" className="panel list">
+                ${projects.map((p, i) => html`
+                  <li key=${p.id}>
+                    <button type="button" className="item" onClick=${() => open(p)}>
+                      <i className="dot" style=${{ background: p.color || '#7c6cf0' }}></i>${p.name || 'No name'} ${p.hidden && html`<em>hidden</em>`}
+                    </button>
+                    <button type="button" className="filter" aria-label=${'Move ' + p.name + ' up'} disabled=${i === 0} onClick=${() => move(i, -1)}>↑</button>
+                    <button type="button" className="filter" aria-label=${'Move ' + p.name + ' down'} disabled=${i === projects.length - 1} onClick=${() => move(i, 1)}>↓</button>
+                  </li>`)}
+              </ul>`}
         </div>
 
         <div className="tab" hidden=${tab !== 'github'}>
