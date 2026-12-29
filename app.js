@@ -3,11 +3,61 @@
 (function () {
   var html = htm.bind(React.createElement);
   var useState = React.useState;
+  var useEffect = React.useEffect;
+  var useRef = React.useRef;
+  var calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   var GITHUB = 'https://github.com/lekharajfegade01';
   var LINKEDIN = 'https://www.linkedin.com/in/lekharaj-fegade/';
 
   function unique(lists) {
     return Array.from(new Set(lists.flat()));
+  }
+
+  // Becomes true the first time the element is scrolled into view.
+  function useReveal() {
+    var ref = useRef(null);
+    var [shown, setShown] = useState(calm || !window.IntersectionObserver);
+    useEffect(() => {
+      if (shown) return;
+      var observer = new IntersectionObserver((entries) => {
+        if (entries.some((e) => e.isIntersecting)) setShown(true);
+      }, { threshold: 0.12 });
+      observer.observe(ref.current);
+      return () => observer.disconnect();
+    }, [shown]);
+    return [ref, shown];
+  }
+
+  // Counts from 0 up to the number.
+  function Count({ to }) {
+    var [n, setN] = useState(calm ? to : 0);
+    useEffect(() => {
+      if (calm) return;
+      var start = Date.now();
+      var timer = setInterval(() => {
+        var done = Math.min((Date.now() - start) / 1200, 1);
+        setN(Math.round(to * done));
+        if (done === 1) clearInterval(timer);
+      }, 40);
+      return () => clearInterval(timer);
+    }, [to]);
+    return n;
+  }
+
+  // Leans a card towards the mouse.
+  function tilt(event) {
+    if (calm || event.pointerType !== 'mouse') return;
+    var card = event.currentTarget;
+    var box = card.getBoundingClientRect();
+    card.style.setProperty('--ry', ((event.clientX - box.left) / box.width - 0.5) * 8 + 'deg');
+    card.style.setProperty('--rx', (0.5 - (event.clientY - box.top) / box.height) * 8 + 'deg');
+    card.style.setProperty('--x', event.clientX - box.left + 'px');
+    card.style.setProperty('--y', event.clientY - box.top + 'px');
+  }
+
+  function untilt(event) {
+    event.currentTarget.style.removeProperty('--rx');
+    event.currentTarget.style.removeProperty('--ry');
   }
 
   function Hero({ projects }) {
@@ -20,7 +70,7 @@
     return html`
       <header className="hero">
         <div className="wrap hero-grid">
-          <div>
+          <div className="intro-block">
             <p className="eyebrow">Portfolio</p>
             <h1>Hi, I'm <span className="gradient">Lekharaj Fegade</span></h1>
             <p className="intro">I build web apps that run in the browser, on a computer or a phone.</p>
@@ -30,7 +80,7 @@
               <a className="button ghost" href=${LINKEDIN}>LinkedIn</a>
             </p>
             <dl className="stats">
-              ${stats.map(([n, label]) => html`<div key=${label}><dt>${label}</dt><dd>${n}</dd></div>`)}
+              ${stats.map(([n, label]) => html`<div key=${label}><dt>${label}</dt><dd><${Count} to=${n} /></dd></div>`)}
             </dl>
           </div>
           <div className="stack" aria-hidden="true">
@@ -40,9 +90,11 @@
       </header>`;
   }
 
-  function Card({ project: p }) {
+  function Card({ project: p, index }) {
+    var [ref, shown] = useReveal();
     return html`
-      <article className="card" style=${{ '--tint': p.color || '#7c6cf0' }}>
+      <article ref=${ref} className=${'card' + (shown ? ' shown' : '')} onPointerMove=${tilt} onPointerLeave=${untilt}
+        style=${{ '--tint': p.color || '#7c6cf0', '--delay': (index % 3) * 120 + 'ms' }}>
         <a className="shot" href=${p.live || p.code} tabIndex="-1">
           <span className="bar"><i></i><i></i><i></i></span>
           ${p.image
@@ -76,7 +128,7 @@
             </button>`)}
         </div>
         <div className="grid">
-          ${inCategory(active).map((p) => html`<${Card} key=${p.name} project=${p} />`)}
+          ${inCategory(active).map((p, i) => html`<${Card} key=${active + p.name} project=${p} index=${i} />`)}
         </div>
       </main>`;
   }
