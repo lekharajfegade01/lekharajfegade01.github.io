@@ -64,6 +64,26 @@ h3 { margin: 4px 0 8px; font-size: 1.35rem; }
 .links { display: flex; gap: 10px; margin: auto 0 0; }
 footer { padding-top: 64px; padding-bottom: 36px; color: var(--muted); font-size: .9rem; }
 
+/* Editor */
+[hidden] { display: none !important; }
+.loading { padding-top: 40px; color: var(--muted); }
+.admin { max-width: 760px; padding-top: 24px; padding-bottom: 60px; }
+.savebar { position: sticky; top: 0; z-index: 5; display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 12px 0; background: var(--bg); }
+.savebar.previewing { justify-content: center; border-bottom: 1px solid var(--line); }
+.panel { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 14px 18px; margin-bottom: 14px; }
+.panel h3 { margin-top: 0; }
+summary { cursor: pointer; font-weight: 700; }
+summary em, .repos em { font-weight: 400; color: var(--muted); margin-left: 8px; }
+.field { display: block; margin: 10px 0; }
+.field span { display: block; font-size: .85rem; color: var(--muted); }
+.field input, .field textarea { width: 100%; font: inherit; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--text); }
+.check { display: block; margin: 6px 0; }
+.row { display: flex; flex-wrap: wrap; gap: 8px; }
+.filter.danger { color: #d33; }
+.repos { list-style: none; padding: 0; }
+.repos li { display: flex; justify-content: space-between; align-items: center; padding: 6px 0; border-bottom: 1px solid var(--line); }
+button.button { font: inherit; font-weight: 600; cursor: pointer; }
+
 /* Animations */
 .shot { overflow: hidden; }
 .shot img { transition: scale .5s ease; transform-origin: top; }

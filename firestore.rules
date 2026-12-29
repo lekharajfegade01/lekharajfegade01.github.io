@@ -1,0 +1,21 @@
+// Paste this in Firebase console > Firestore Database > Rules, after putting your Google email
+// in place of YOUR-EMAIL. Do that in the console only: this file is public on GitHub.
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isOwner() {
+      return request.auth != null
+        && request.auth.token.email_verified == true
+        && request.auth.token.email == "YOUR-EMAIL";
+    }
+    // What visitors see.
+    match /portfolio/public {
+      allow read: if true;
+      allow write: if isOwner();
+    }
+    // Your full list, including hidden projects.
+    match /portfolio/private {
+      allow read, write: if isOwner();
+    }
+  }
+}

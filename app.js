@@ -6,8 +6,10 @@
   var useEffect = React.useEffect;
   var useRef = React.useRef;
   var calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  var GITHUB = 'https://github.com/lekharajfegade01';
-  var LINKEDIN = 'https://www.linkedin.com/in/lekharaj-fegade/';
+  // Only web addresses and files of this site are used as links or pictures.
+  function safe(url) {
+    return url && (/^https?:\/\//i.test(url) || /^[\w./-]+$/.test(url)) ? url : '';
+  }
 
   function unique(lists) {
     return Array.from(new Set(lists.flat()));
@@ -60,8 +62,8 @@
     event.currentTarget.style.removeProperty('--ry');
   }
 
-  function Hero({ projects }) {
-    var shots = projects.filter((p) => p.image).slice(0, 3);
+  function Hero({ projects, profile }) {
+    var shots = profile.showPictures ? projects.filter((p) => safe(p.image)).slice(0, 3) : [];
     var stats = [
       [projects.length, 'Projects'],
       [projects.filter((p) => p.live).length, 'Live apps'],
@@ -72,19 +74,19 @@
         <div className="wrap hero-grid">
           <div className="intro-block">
             <div className="who">
-              <img className="avatar" src="https://avatars.githubusercontent.com/u/253341500?v=4&s=200" alt="Lekharaj Fegade" width="72" height="72" />
+              ${profile.showPhoto && safe(profile.photo) && html`<img className="avatar" src=${profile.photo} alt=${profile.name} width="72" height="72" />`}
               <p className="eyebrow">Portfolio</p>
             </div>
-            <h1>Hi, I'm <span className="gradient">Lekharaj Fegade</span></h1>
-            <p className="intro">I build web apps that run in the browser, on a computer or a phone.</p>
+            <h1>Hi, I'm <span className="gradient">${profile.name}</span></h1>
+            <p className="intro">${profile.intro}</p>
             <p className="actions">
               <a className="button" href="#projects">See my work</a>
-              <a className="button ghost" href=${GITHUB}>GitHub</a>
-              <a className="button ghost" href=${LINKEDIN}>LinkedIn</a>
+              ${profile.showGithub && safe(profile.github) && html`<a className="button ghost" href=${profile.github}>GitHub</a>`}
+              ${profile.showLinkedin && safe(profile.linkedin) && html`<a className="button ghost" href=${profile.linkedin}>LinkedIn</a>`}
             </p>
-            <dl className="stats">
+            ${profile.showStats && html`<dl className="stats">
               ${stats.map(([n, label]) => html`<div key=${label}><dt>${label}</dt><dd><${Count} to=${n} /></dd></div>`)}
-            </dl>
+            </dl>`}
           </div>
           <div className="stack" aria-hidden="true">
             ${shots.map((p, i) => html`<img key=${p.name} className=${'layer layer' + i} src=${p.image} alt="" />`)}
@@ -98,9 +100,9 @@
     return html`
       <article ref=${ref} className=${'card' + (shown ? ' shown' : '')} onPointerMove=${tilt} onPointerLeave=${untilt}
         style=${{ '--tint': p.color || '#7c6cf0', '--delay': (index % 3) * 120 + 'ms' }}>
-        <a className="shot" href=${p.live || p.code} tabIndex="-1">
+        <a className="shot" href=${safe(p.live) || safe(p.code) || undefined} tabIndex="-1">
           <span className="bar"><i></i><i></i><i></i></span>
-          ${p.image
+          ${safe(p.image)
             ? html`<img src=${p.image} alt=${p.name + ' screenshot'} />`
             : html`<span className="letter">${p.name.charAt(0)}</span>`}
         </a>
@@ -110,8 +112,8 @@
           <p className="desc">${p.description}</p>
           <ul className="tags">${(p.tags || []).map((t) => html`<li key=${t}>${t}</li>`)}</ul>
           <p className="links">
-            ${p.live && html`<a className="button small" href=${p.live}>Live app ↗</a>`}
-            ${p.code && html`<a className="button small ghost" href=${p.code}>Code</a>`}
+            ${safe(p.live) && html`<a className="button small" href=${p.live}>Live app ↗</a>`}
+            ${safe(p.code) && html`<a className="button small ghost" href=${p.code}>Code</a>`}
           </p>
         </div>
       </article>`;
@@ -137,17 +139,39 @@
   }
 
   function App() {
-    var projects = window.PROJECTS;
-    if (!projects) {
+    var [data, setData] = useState(null);
+    var [hash, setHash] = useState(location.hash);
+    var [draft, setDraft] = useState(null);
+    useEffect(() => {
+      window.Portfolio.load().then(setData);
+      var onHash = () => setHash(location.hash);
+      window.addEventListener('hashchange', onHash);
+      return () => window.removeEventListener('hashchange', onHash);
+    }, []);
+    if (!data) return html`<p className="wrap loading">Loading…</p>`;
+    if (!data.projects) {
       return html`<p className="wrap">The project list could not load. Check projects.js for a missing comma, quote or bracket.</p>`;
     }
+    var editing = hash === '#admin';
+    var shown = draft || data;
+    var projects = shown.projects.filter((p) => !p.hidden);
+    var profile = shown.profile;
+    // The editor stays in place while previewing, so nothing typed is lost.
     return html`
       <${React.Fragment}>
-        <${Hero} projects=${projects} />
-        <${Projects} projects=${projects} />
-        <footer className="wrap">
-          <p>Made by Lekharaj Fegade · <a href=${GITHUB}>GitHub</a> · <a href=${LINKEDIN}>LinkedIn</a></p>
-        </footer>
+        ${editing && html`<div hidden=${!!draft}><${window.PortfolioAdmin} data=${data} preview=${(d) => { setDraft(d); window.scrollTo(0, 0); }} /></div>`}
+        ${draft && editing && html`<div className="savebar previewing"><strong>Preview</strong>
+          <button type="button" className="filter" onClick=${() => setDraft(null)}>Back to editing</button></div>`}
+        ${(!editing || draft) && html`
+          <${React.Fragment}>
+            <${Hero} projects=${projects} profile=${profile} />
+            <${Projects} projects=${projects} />
+            <footer className="wrap">
+              <p>Made by ${profile.name}
+                ${profile.showGithub && safe(profile.github) && html` · <a href=${profile.github}>GitHub</a>`}
+                ${profile.showLinkedin && safe(profile.linkedin) && html` · <a href=${profile.linkedin}>LinkedIn</a>`}</p>
+            </footer>
+          <//>`}
       <//>`;
   }
 
