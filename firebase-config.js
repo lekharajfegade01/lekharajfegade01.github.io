@@ -1,4 +1,10 @@
-// Paste your Firebase web app settings here (see SETUP.md). These values are meant to be public:
+// Firebase web app settings (see SETUP.md). These values are meant to be public:
 // the security rules in Firebase decide who can change anything, not these.
-// While this is null, the editor at #admin is closed online (on your computer it runs in practice mode).
-window.FIREBASE_CONFIG = null;
+window.FIREBASE_CONFIG = {
+  apiKey: "AIzaSyAHtov8rZE44VvNhjgJY4a741QlSAQNfKY",
+  authDomain: "my-portfolio-50dc6.firebaseapp.com",
+  projectId: "my-portfolio-50dc6",
+  storageBucket: "my-portfolio-50dc6.firebasestorage.app",
+  messagingSenderId: "395481056006",
+  appId: "1:395481056006:web:9b8db2d67011d1e1fa9487",
+};
