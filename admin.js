@@ -161,6 +161,8 @@
 
   function Admin({ data, preview }) {
     var configured = !!window.FIREBASE_CONFIG;
+    // Practice mode is only for a copy of the site opened on your own computer.
+    var local = location.protocol === 'file:' || location.hostname === 'localhost';
     var [firebase, setFirebase] = useState(null);
     var [user, setUser] = useState(null);
     var [owned, setOwned] = useState(null);
@@ -206,7 +208,10 @@
         <p><a href="#">← Back to my portfolio</a></p>
         <h2>Edit portfolio</h2>
         ${error && html`<p role="alert">${error}</p>`}
-        ${!configured && html`<${Editor} start=${data} preview=${preview} />`}
+        ${!configured && !local && html`
+          <p><button type="button" className="button" disabled>Sign in with Google</button></p>
+          <p>Sign-in is not set up yet, so the editor is closed.</p>`}
+        ${!configured && local && html`<${Editor} start=${data} preview=${preview} />`}
         ${configured && !user && html`<button type="button" className="button" disabled=${!firebase} onClick=${signIn}>Sign in with Google</button>`}
         ${configured && user && html`<p><button type="button" className="filter" onClick=${() => firebase.auth.signOut(firebase.session)}>Sign out</button></p>`}
         ${configured && user && owned && html`<${Editor} start=${owned} save=${save} preview=${preview} />`}
