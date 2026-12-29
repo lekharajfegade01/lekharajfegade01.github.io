@@ -16,10 +16,6 @@
     return { profile: data.profile, projects: data.projects.map((p) => Object.assign({}, p, { id: p.id || 'p' + Date.now() + '-' + nextId++ })) };
   }
 
-  function list(text) {
-    return text.split(',').map((s) => s.trim()).filter(Boolean);
-  }
-
   function Field({ label, value, onChange, area }) {
     return html`<label className="field"><span>${label}</span>
       ${area
@@ -28,10 +24,38 @@
     </label>`;
   }
 
-  // Keeps what is typed, commas and all, and hands back a clean list.
-  function ListField({ label, value, onChange }) {
-    var [text, setText] = useState((value || []).join(', '));
-    return html`<${Field} label=${label} value=${text} onChange=${(t) => { setText(t); onChange(list(t)); }} />`;
+  // Several values chosen from a dropdown, with a way to type one that is not there yet.
+  function Choices({ label, value, options, onChange }) {
+    var [typing, setTyping] = useState(false);
+    var [text, setText] = useState('');
+    var chosen = value || [];
+    var has = (name) => chosen.some((c) => c.toLowerCase() === name.toLowerCase());
+    var left = options.filter((o) => !has(o));
+    function addNew() {
+      var name = text.trim();
+      if (name && !has(name)) onChange([...chosen, options.find((o) => o.toLowerCase() === name.toLowerCase()) || name]);
+      setText('');
+      setTyping(false);
+    }
+    return html`
+      <div className="field">
+        <span>${label}</span>
+        ${chosen.length > 0 && html`<ul className="chips">${chosen.map((c) => html`
+          <li key=${c}>${c}<button type="button" aria-label=${'Remove ' + c} onClick=${() => onChange(chosen.filter((x) => x !== c))}>×</button></li>`)}</ul>`}
+        <select aria-label=${label} value="" onChange=${(e) => {
+          if (e.target.value === '+') setTyping(true);
+          else if (e.target.value) onChange([...chosen, e.target.value]);
+        }}>
+          <option value="">Choose…</option>
+          ${left.map((o) => html`<option key=${o} value=${o}>${o}</option>`)}
+          <option value="+">+ Add new…</option>
+        </select>
+        ${typing && html`<div className="addnew">
+          <input autoFocus aria-label=${'New ' + label} placeholder="Type a new one" value=${text} onChange=${(e) => setText(e.target.value)}
+            onKeyDown=${(e) => { if (e.key === 'Enter') { e.preventDefault(); addNew(); } }} />
+          <button type="button" className="filter" onClick=${addNew}>Add</button>
+        </div>`}
+      </div>`;
   }
 
   function Check({ label, checked, onChange }) {
@@ -143,31 +167,52 @@
       </div>`;
   }
 
+  var CATEGORIES = ['Education', 'Finance', 'Real estate', 'Tools', 'Games'];
+  var TECHNOLOGIES = ['HTML', 'CSS', 'JavaScript', 'TypeScript', 'React', 'Node.js', 'Python', 'Firebase'];
+
+  var COLOURS = ['#7c6cf0', '#5b6cf0', '#2f9bd6', '#20a89d', '#2f9b6b', '#f0b429', '#f08a4b', '#e5484d', '#d65db1', '#64748b'];
+
+  // Ready-made colours, plus the browser's own palette for any other.
+  function ColourPick({ value, onChange }) {
+    var current = (value || COLOURS[0]).toLowerCase();
+    return html`
+      <div className="field">
+        <span>Card colour</span>
+        <div className="swatches">
+          ${COLOURS.map((c) => html`<button key=${c} type="button" style=${{ background: c }} aria-label=${'Colour ' + c}
+            aria-pressed=${current === c} onClick=${() => onChange(c)} />`)}
+          <label className="custom">Any colour
+            <input type="color" value=${/^#[0-9a-f]{6}$/.test(current) ? current : COLOURS[0]} onChange=${(e) => onChange(e.target.value)} />
+          </label>
+        </div>
+      </div>`;
+  }
+
   // One project on its own. Nothing changes in the list until Save is pressed.
-  function ProjectForm({ project: p, isNew, busy, change, save, cancel, remove }) {
+  function ProjectForm({ project: p, projects, isNew, busy, change, save, cancel, remove }) {
     var set = (key) => (value) => change(Object.assign({}, p, { [key]: value }));
-    var [picks, setPicks] = useState(0);
     function pick(repo) {
       var found = toProject(repo);
       var next = Object.assign({}, p, { code: found.code });
       ['name', 'description', 'live'].forEach((key) => { if (!next[key]) next[key] = found[key]; });
       if (!(next.tags || []).length) next.tags = found.tags;
       change(next);
-      setPicks(picks + 1);
     }
+    // The usual choices, plus everything already used on any project.
+    var options = (key, usual) => Array.from(new Set([...usual, ...projects.concat(p).flatMap((x) => x[key] || [])])).sort((a, b) => a.localeCompare(b));
     return html`
       <form className="panel" onSubmit=${(e) => { e.preventDefault(); save(); }}>
         <h3>${isNew ? 'New project' : p.name || 'Project'}</h3>
         <${Check} label="Show this project to visitors" checked=${!p.hidden} onChange=${(v) => set('hidden')(!v)} />
         <${Field} label="Name" value=${p.name} onChange=${set('name')} />
         <${Field} label="Description" value=${p.description} onChange=${set('description')} area />
-        <${ListField} label="Categories (comma between each)" value=${p.categories} onChange=${set('categories')} />
-        <${ListField} key=${'tags' + picks} label="Technologies (comma between each)" value=${p.tags} onChange=${set('tags')} />
+        <${Choices} label="Categories" value=${p.categories} options=${options('categories', CATEGORIES)} onChange=${set('categories')} />
+        <${Choices} label="Technologies" value=${p.tags} options=${options('tags', TECHNOLOGIES)} onChange=${set('tags')} />
         <${Field} label="Live app link" value=${p.live} onChange=${set('live')} />
         <${Field} label="Code link (empty = no button)" value=${p.code} onChange=${set('code')} />
         <${RepoPicker} value=${p.code} pick=${pick} />
         <${Field} label="Picture (images/name.jpg or a https:// address)" value=${p.image} onChange=${set('image')} />
-        <${Field} label="Card colour, such as #2f9b6b" value=${p.color} onChange=${set('color')} />
+        <${ColourPick} value=${p.color} onChange=${set('color')} />
         <p className="row">
           <button type="submit" className="button small" disabled=${busy}>Save project</button>
           <button type="button" className="filter" onClick=${cancel}>Cancel</button>
@@ -323,14 +368,16 @@
 
         <div className="tab" hidden=${tab !== 'projects'}>
           ${form
-            ? html`<${ProjectForm} key=${form.id} project=${form} isNew=${isNew} busy=${busy}
+            ? html`<${ProjectForm} key=${form.id} project=${form} projects=${projects} isNew=${isNew} busy=${busy}
                 change=${(next) => { setMessage(''); setForm(next); }}
                 save=${saveForm}
                 cancel=${() => { setMessage(''); setForm(null); }}
                 remove=${() => finish(projects.filter((p) => p.id !== form.id))} />`
             : html`
               <p key="new"><button type="button" className="button small" onClick=${() => open()}>+ New project</button></p>
-              <ul key="list" className="panel list">
+              <details key="list" className="panel" open>
+                <summary>Project list (${projects.length})</summary>
+              <ul className="list">
                 ${projects.map((p, i) => html`
                   <li key=${p.id}>
                     <button type="button" className="item" onClick=${() => open(p)}>
@@ -339,7 +386,8 @@
                     <button type="button" className="filter" aria-label=${'Move ' + p.name + ' up'} disabled=${i === 0} onClick=${() => move(i, -1)}>↑</button>
                     <button type="button" className="filter" aria-label=${'Move ' + p.name + ' down'} disabled=${i === projects.length - 1} onClick=${() => move(i, 1)}>↓</button>
                   </li>`)}
-              </ul>`}
+              </ul>
+              </details>`}
         </div>
 
         <div className="tab" hidden=${tab !== 'github'}>

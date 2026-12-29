@@ -133,7 +133,9 @@ button.button { font: inherit; font-weight: 600; cursor: pointer; }
 .check input::before { content: ""; display: block; width: 18px; height: 18px; margin: 3px; border-radius: 50%; background: #fff; box-shadow: 0 1px 4px rgba(0,0,0,.3); transition: translate .3s cubic-bezier(.3,1.4,.5,1); }
 .check input:checked { background: var(--accent); }
 .check input:checked::before { translate: 18px 0; }
-.list { list-style: none; padding-block: 4px; }
+.list { list-style: none; margin: 8px 0 0; padding: 0; }
+summary { cursor: pointer; font-weight: 700; }
+details[open] .list { animation: enter .35s ease backwards; }
 .list li { display: flex; align-items: center; gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--line); animation: enter .4s ease backwards; }
 .list li:last-child { border-bottom: 0; }
 .item { flex: 1; min-width: 0; text-align: left; font: inherit; font-weight: 700; padding: 6px 0; border: 0; background: none; color: inherit; cursor: pointer; transition: translate .2s; }
@@ -141,6 +143,16 @@ button.button { font: inherit; font-weight: 600; cursor: pointer; }
 .item em { font-weight: 400; color: var(--muted); margin-left: 8px; }
 .list .filter { padding: 4px 12px; }
 button:disabled { opacity: .4; cursor: default; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; list-style: none; padding: 0; margin: 4px 0 8px; }
+.chips li { display: flex; align-items: center; gap: 4px; padding: 3px 6px 3px 12px; border-radius: 99px; font-size: .85rem; background: color-mix(in srgb, var(--accent) 18%, transparent); animation: pop .3s ease; }
+.chips button { font: inherit; line-height: 1; padding: 2px 6px; border: 0; border-radius: 50%; background: none; color: inherit; cursor: pointer; }
+.addnew { display: flex; gap: 8px; margin-top: 8px; animation: enter .3s ease backwards; }
+.swatches { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 6px; }
+.swatches button { width: 32px; height: 32px; border: 3px solid var(--card); border-radius: 50%; cursor: pointer; transition: scale .2s, box-shadow .2s; }
+.swatches button:hover { scale: 1.15; }
+.swatches button[aria-pressed="true"] { box-shadow: 0 0 0 3px var(--text); scale: 1.1; }
+.swatches .custom { display: flex; align-items: center; gap: 8px; font-size: .85rem; color: var(--muted); cursor: pointer; }
+.field .swatches .custom input { width: 46px; height: 34px; padding: 2px; cursor: pointer; }
 .dot { display: inline-block; width: 10px; height: 10px; margin-right: 8px; border-radius: 50%; }
 .message { animation: pop .4s ease; }
 @keyframes pop { from { opacity: 0; scale: .7; } }
