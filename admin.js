@@ -176,14 +176,16 @@
         stop = f.auth.onAuthStateChanged(f.session, async (u) => {
           setUser(u);
           setOwned(null);
+          if (!u) return; // any message stays on screen
           setError('');
-          if (!u) return;
           try {
             // Only the owner is allowed to read this document.
             var snap = await f.store.getDoc(f.store.doc(f.db, 'portfolio', 'private'));
             setOwned(snap.exists() ? window.Portfolio.complete(JSON.parse(snap.data().json)) : data);
           } catch (e) {
-            setError(e.code === 'permission-denied' ? "This account can't edit this portfolio." : e.message);
+            if (e.code !== 'permission-denied') return setError(e.message);
+            setError(u.email + " can't edit this portfolio, so it was signed out.");
+            f.auth.signOut(f.session);
           }
         });
       }).catch(() => setError('Firebase could not load. Check your connection and firebase-config.js.'));
@@ -200,7 +202,10 @@
 
     function signIn() {
       setError('');
-      firebase.auth.signInWithPopup(firebase.session, new firebase.auth.GoogleAuthProvider()).catch((e) => setError(e.message));
+      var google = new firebase.auth.GoogleAuthProvider();
+      google.setCustomParameters({ prompt: 'select_account' }); // always ask which account
+      firebase.auth.signInWithPopup(firebase.session, google).catch((e) => setError(
+        e.code === 'auth/admin-restricted-operation' ? 'Only the owner can sign in here.' : e.message));
     }
 
     return html`
