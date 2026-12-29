@@ -42,7 +42,7 @@
     var set = (key) => (value) => change(Object.assign({}, p, { [key]: value }));
     return html`
       <details className="panel" open=${open}>
-        <summary>${p.name || 'New project'} ${p.hidden && html`<em>hidden</em>`}</summary>
+        <summary><i className="dot" style=${{ background: p.color || '#7c6cf0' }}></i>${p.name || 'New project'} ${p.hidden && html`<em>hidden</em>`}</summary>
         <${Check} label="Show this project to visitors" checked=${!p.hidden} onChange=${(v) => set('hidden')(!v)} />
         <${Field} label="Name" value=${p.name} onChange=${set('name')} />
         <${Field} label="Description" value=${p.description} onChange=${set('description')} area />
@@ -94,7 +94,10 @@
       </section>`;
   }
 
+  var TABS = [['profile', 'Profile'], ['show', 'Show / hide'], ['projects', 'Projects'], ['github', 'GitHub']];
+
   function Editor({ start, save, preview }) {
+    var [tab, setTab] = useState('profile');
     var [draft, setDraft] = useState(() => withIds(start));
     var [message, setMessage] = useState('');
     var [newest, setNewest] = useState(null);
@@ -119,7 +122,10 @@
     }
     async function onSave() {
       var names = projects.map((p) => (p.name || '').trim());
-      if (names.some((n) => !n) || new Set(names).size !== names.length) return setMessage('Every project needs its own name.');
+      if (names.some((n) => !n) || new Set(names).size !== names.length) {
+        setTab('projects');
+        return setMessage('Every project needs its own name.');
+      }
       setMessage('Saving…');
       try {
         await save(draft);
@@ -129,33 +135,60 @@
       }
     }
 
+    // Tabs are hidden rather than removed, so what was typed or fetched stays.
     return html`
       <div>
-        <div className="savebar">
-          ${save
-            ? html`<button type="button" className="button small" onClick=${onSave}>Save</button>`
-            : html`<strong>Practice mode: nothing is saved until Firebase is connected (see SETUP.md).</strong>`}
-          <button type="button" className="filter" onClick=${() => preview(draft)}>Preview</button>
-          <span role="status">${message}</span>
+        <div className="toolbar">
+          <div className="savebar">
+            ${save
+              ? html`<button type="button" className="button small" onClick=${onSave}>Save</button>`
+              : html`<strong>Practice mode: nothing is saved until Firebase is connected (see SETUP.md).</strong>`}
+            <button type="button" className="filter" onClick=${() => preview(draft)}>Preview</button>
+            <span key=${message} className="message" role="status">${message}</span>
+          </div>
+          <nav className="tabs" aria-label="Editor sections" style=${{ '--at': TABS.findIndex((t) => t[0] === tab) }}>
+            ${TABS.map(([key, label]) => html`
+              <button key=${key} type="button" aria-pressed=${tab === key} onClick=${() => setTab(key)}>
+                ${label}${key === 'projects' && html` <span key=${projects.length} className="count">${projects.length}</span>`}
+              </button>`)}
+          </nav>
         </div>
-        <section className="panel">
-          <h3>My profile</h3>
-          <${Field} label="Name" value=${profile.name} onChange=${setProfile('name')} />
-          <${Field} label="Introduction" value=${profile.intro} onChange=${setProfile('intro')} area />
-          <${Field} label="Photo address" value=${profile.photo} onChange=${setProfile('photo')} />
-          <${Field} label="GitHub link" value=${profile.github} onChange=${setProfile('github')} />
-          <${Field} label="LinkedIn link" value=${profile.linkedin} onChange=${setProfile('linkedin')} />
-          <h4>What visitors see</h4>
-          ${[['showPhoto', 'Photo'], ['showStats', 'Numbers'], ['showPictures', 'Floating pictures'], ['showGithub', 'GitHub button'], ['showLinkedin', 'LinkedIn button']]
-            .map(([key, label]) => html`<${Check} key=${key} label=${label} checked=${profile[key]} onChange=${setProfile(key)} />`)}
-        </section>
-        <${Import} projects=${projects} add=${add} />
-        <h3>Projects</h3>
-        ${projects.map((p, i) => html`<${ProjectForm} key=${p.id} project=${p} open=${p.id === newest}
-          change=${(next) => setProjects((ps) => ps.map((x) => (x.id === p.id ? next : x)))}
-          move=${(step) => move(i, step)}
-          remove=${() => setProjects((ps) => ps.filter((x) => x.id !== p.id))} />`)}
-        <p><button type="button" className="button small" onClick=${() => add({ name: '', description: '', categories: [], tags: [], live: '', code: '', image: '', color: '' })}>+ New project</button></p>
+
+        <div className="tab" hidden=${tab !== 'profile'}>
+          <section className="panel">
+            <h3>My profile</h3>
+            <${Field} label="Name" value=${profile.name} onChange=${setProfile('name')} />
+            <${Field} label="Introduction" value=${profile.intro} onChange=${setProfile('intro')} area />
+            <${Field} label="Photo address" value=${profile.photo} onChange=${setProfile('photo')} />
+            <${Field} label="GitHub link" value=${profile.github} onChange=${setProfile('github')} />
+            <${Field} label="LinkedIn link" value=${profile.linkedin} onChange=${setProfile('linkedin')} />
+          </section>
+        </div>
+
+        <div className="tab" hidden=${tab !== 'show'}>
+          <section className="panel">
+            <h3>Parts of the page</h3>
+            ${[['showPhoto', 'Photo'], ['showStats', 'Numbers'], ['showPictures', 'Floating pictures'], ['showGithub', 'GitHub button'], ['showLinkedin', 'LinkedIn button']]
+              .map(([key, label]) => html`<${Check} key=${key} label=${label} checked=${profile[key]} onChange=${setProfile(key)} />`)}
+          </section>
+          <section className="panel">
+            <h3>Projects</h3>
+            ${projects.map((p) => html`<${Check} key=${p.id} label=${p.name || 'New project'} checked=${!p.hidden}
+              onChange=${(v) => setProjects((ps) => ps.map((x) => (x.id === p.id ? Object.assign({}, x, { hidden: !v }) : x)))} />`)}
+          </section>
+        </div>
+
+        <div className="tab" hidden=${tab !== 'projects'}>
+          ${projects.map((p, i) => html`<${ProjectForm} key=${p.id} project=${p} open=${p.id === newest}
+            change=${(next) => setProjects((ps) => ps.map((x) => (x.id === p.id ? next : x)))}
+            move=${(step) => move(i, step)}
+            remove=${() => setProjects((ps) => ps.filter((x) => x.id !== p.id))} />`)}
+          <p><button type="button" className="button small" onClick=${() => add({ name: '', description: '', categories: [], tags: [], live: '', code: '', image: '', color: '' })}>+ New project</button></p>
+        </div>
+
+        <div className="tab" hidden=${tab !== 'github'}>
+          <${Import} projects=${projects} add=${add} />
+        </div>
       </div>`;
   }
 
@@ -217,7 +250,12 @@
           <p><button type="button" className="button" disabled>Sign in with Google</button></p>
           <p>Sign-in is not set up yet, so the editor is closed.</p>`}
         ${!configured && local && html`<${Editor} start=${data} preview=${preview} />`}
-        ${configured && !user && html`<button type="button" className="button" disabled=${!firebase} onClick=${signIn}>Sign in with Google</button>`}
+        ${configured && !user && html`
+          <section className="panel signin">
+            <p className="lock" aria-hidden="true">🔒</p>
+            <p className="hint">Only the owner can edit this portfolio.</p>
+            <button type="button" className="button" disabled=${!firebase} onClick=${signIn}>Sign in with Google</button>
+          </section>`}
         ${configured && user && html`<p><button type="button" className="filter" onClick=${() => firebase.auth.signOut(firebase.session)}>Sign out</button></p>`}
         ${configured && user && owned && html`<${Editor} start=${owned} save=${save} preview=${preview} />`}
       </main>`;
