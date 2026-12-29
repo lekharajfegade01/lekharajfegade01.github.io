@@ -62,6 +62,12 @@
     event.currentTarget.style.removeProperty('--ry');
   }
 
+  // Scrolls without changing the address, which on /admin would leave the page.
+  function toProjects(event) {
+    event.preventDefault();
+    document.getElementById('projects').scrollIntoView();
+  }
+
   function Hero({ projects, profile }) {
     var shots = profile.showPictures ? projects.filter((p) => safe(p.image)).slice(0, 3) : [];
     var stats = [
@@ -80,7 +86,7 @@
             <h1>Hi, I'm <span className="gradient">${profile.name}</span></h1>
             <p className="intro">${profile.intro}</p>
             <p className="actions">
-              <a className="button" href="#projects">See my work</a>
+              <a className="button" href="#projects" onClick=${toProjects}>See my work</a>
               ${profile.showGithub && safe(profile.github) && html`<a className="button ghost" href=${profile.github}>GitHub</a>`}
               ${profile.showLinkedin && safe(profile.linkedin) && html`<a className="button ghost" href=${profile.linkedin}>LinkedIn</a>`}
             </p>
@@ -140,19 +146,15 @@
 
   function App() {
     var [data, setData] = useState(null);
-    var [hash, setHash] = useState(location.hash);
     var [draft, setDraft] = useState(null);
     useEffect(() => {
       window.Portfolio.load().then(setData);
-      var onHash = () => setHash(location.hash);
-      window.addEventListener('hashchange', onHash);
-      return () => window.removeEventListener('hashchange', onHash);
     }, []);
     if (!data) return html`<p className="wrap loading">Loading…</p>`;
     if (!data.projects) {
       return html`<p className="wrap">The project list could not load. Check projects.js for a missing comma, quote or bracket.</p>`;
     }
-    var editing = hash === '#admin';
+    var editing = !!window.ADMIN_PAGE;
     var shown = draft || data;
     var projects = shown.projects.filter((p) => !p.hidden);
     var profile = shown.profile;

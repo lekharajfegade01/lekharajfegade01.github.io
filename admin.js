@@ -1,4 +1,4 @@
-// The editor shown at #admin. Firebase's rules, not this file, decide who can save.
+// The editor shown at /admin. Firebase's rules, not this file, decide who can save.
 (function () {
   var html = htm.bind(React.createElement);
   var useState = React.useState;
@@ -205,7 +205,7 @@
 
     return html`
       <main className="wrap admin">
-        <p><a href="#">← Back to my portfolio</a></p>
+        <p><a href="./">← Back to my portfolio</a></p>
         <h2>Edit portfolio</h2>
         ${error && html`<p role="alert">${error}</p>`}
         ${!configured && !local && html`
