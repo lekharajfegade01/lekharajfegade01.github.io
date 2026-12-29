@@ -167,42 +167,18 @@
       </div>`;
   }
 
-  // Reads one project's repository again and brings in what has changed there.
-  function Refetch({ project: p, change }) {
-    var [note, setNote] = useState('');
-    var [busy, setBusy] = useState(false);
+  // What a project's repository now says differently. Descriptions are handled apart, so they can be asked about.
+  function updates(p, repos) {
     var plain = (url) => (url || '').replace(/\/+$/, '').toLowerCase();
-    async function refetch() {
-      setBusy(true);
-      setNote('Checking GitHub…');
-      try {
-        var repo = (await myRepos()).find((r) => plain(r.html_url) === plain(p.code));
-        if (!repo) return setNote('That repository is not among your public ones.');
-        var found = toProject(repo);
-        var next = {};
-        if (found.live && found.live !== p.live) next.live = found.live;
-        var tags = found.tags.filter((t) => !(p.tags || []).some((x) => x.toLowerCase() === t.toLowerCase()));
-        if (tags.length) next.tags = [...(p.tags || []), ...tags];
-        if (found.description && found.description !== p.description &&
-            (!p.description || confirm('Replace your description with the one on GitHub?\n\n' + found.description))) {
-          next.description = found.description;
-        }
-        var names = { live: 'live link', tags: 'technologies', description: 'description' };
-        var changed = Object.keys(next).map((k) => names[k]);
-        if (!changed.length) return setNote('Nothing to change.');
-        change((current) => current && (current.id === p.id ? Object.assign({}, current, next) : current));
-        setNote('Updated the ' + changed.join(', ') + '. Press Save project to keep it.');
-      } catch (e) {
-        setNote('GitHub did not answer. Try again in a few minutes.');
-      } finally {
-        setBusy(false);
-      }
-    }
-    return html`
-      <div>
-        <button type="button" className="filter" disabled=${busy} onClick=${refetch}>↻ Refetch from GitHub</button>
-        ${note && html`<p className="hint" role="status">${note}</p>`}
-      </div>`;
+    var repo = repos.find((r) => plain(r.html_url) === plain(p.code));
+    if (!repo) return null;
+    var found = toProject(repo);
+    var next = {};
+    if (found.live && found.live !== p.live) next.live = found.live;
+    var tags = found.tags.filter((t) => !(p.tags || []).some((x) => x.toLowerCase() === t.toLowerCase()));
+    if (tags.length) next.tags = [...(p.tags || []), ...tags];
+    var description = found.description && found.description !== p.description ? found.description : '';
+    return { next: next, description: description };
   }
 
   var CATEGORIES = ['Education', 'Finance', 'Real estate', 'Tools', 'Games'];
@@ -249,7 +225,6 @@
         <${Field} label="Live app link" value=${p.live} onChange=${set('live')} />
         <${Field} label="Code link (empty = no button)" value=${p.code} onChange=${set('code')} />
         <${RepoPicker} value=${p.code} pick=${pick} />
-        ${/^https:\/\/github\.com\//i.test(p.code || '') && html`<${Refetch} project=${p} change=${change} />`}
         <${Field} label="Picture (images/name.jpg or a https:// address)" value=${p.image} onChange=${set('image')} />
         <${ColourPick} value=${p.color} onChange=${set('color')} />
         <p className="row">
@@ -321,6 +296,34 @@
       var names = ps.map((p) => (p.name || '').trim());
       return names.some((n) => !n) || new Set(names).size !== names.length;
     };
+    // Brings every project up to date with its repository. Nothing is saved until Save is pressed.
+    async function refetch() {
+      setBusy(true);
+      setMessage('Checking GitHub…');
+      try {
+        var repos = await myRepos();
+        var found = new Map(projects.map((p) => [p.id, updates(p, repos)]).filter((x) => x[1]));
+        var differ = projects.filter((p) => p.description && found.get(p.id) && found.get(p.id).description);
+        var replace = differ.length > 0 && confirm('GitHub has a different description for ' +
+          differ.map((p) => p.name).join(', ') + '. Replace yours?\n\nCancel keeps your own text.');
+        var changed = [];
+        var after = (p) => {
+          var u = found.get(p.id);
+          if (!u) return p;
+          var next = Object.assign({}, u.next);
+          if (u.description && (!p.description || replace)) next.description = u.description;
+          return Object.keys(next).length ? Object.assign({}, p, next) : p;
+        };
+        projects.forEach((p) => { if (after(p) !== p) changed.push(p.name); });
+        setProjects((ps) => ps.map(after));
+        setMessage(changed.length ? 'Updated ' + changed.join(', ') + '. Press Save to keep it.' : 'Everything is up to date.');
+      } catch (e) {
+        setMessage('GitHub did not answer. Try again in a few minutes.');
+      } finally {
+        setBusy(false);
+      }
+    }
+
     // Saves everything; true when it worked.
     async function keep(next) {
       if (!save) return true; // practice mode
@@ -368,6 +371,7 @@
             ${!save && html`<strong>Practice mode: nothing is saved until Firebase is connected (see SETUP.md).</strong>`}
             ${save && !inForm && html`<button type="button" className="button small" disabled=${busy} onClick=${onSave}>Save</button>`}
             ${!inForm && html`<button type="button" className="filter" onClick=${() => preview(draft)}>Preview</button>`}
+            ${!inForm && html`<button type="button" className="filter" disabled=${busy} onClick=${refetch}>↻ Refetch</button>`}
             <span key=${message} className="message" role="status">${message}</span>
           </div>
           <nav className="tabs" aria-label="Editor sections" style=${{ '--at': TABS.findIndex((t) => t[0] === tab) }}>
